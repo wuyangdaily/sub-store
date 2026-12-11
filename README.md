@@ -14,6 +14,36 @@
 
 English: [README.en.md](README.en.md)
 
+## 本仓库的两种部署方式
+
+本仓库是上游 [realchendahuang/sub-store-cloudflare](https://github.com/realchendahuang/sub-store-cloudflare) 的 fork，有两个部署分支，部署目标不同：
+
+| 分支 | 部署目标 | 部署方式 |
+| --- | --- | --- |
+| `Workers` | Cloudflare Workers（默认） | 上游原版方式，见下文 |
+| `Pages` | Cloudflare Pages | Git 集成自动部署 |
+
+### Pages 部署（`Pages` 分支）
+
+`Pages` 分支在 `Workers` 的基础上加了 Pages 构建：前端照常构建到 `frontend/dist`，后端 Hono 应用用 esbuild 打包成 `frontend/dist/_worker.js`，前后端同域，打开 Pages 域名就能直接用，不用再填后端地址。
+
+Pages 项目（Git 集成，生产分支 `Pages`）的配置：
+
+- 构建命令：`pnpm run build:pages`
+- 构建输出目录：`frontend/dist`
+- 构建环境变量：`NODE_VERSION=22`
+- D1 数据库：变量名 `DB`，绑定已有的 `sub-store` 数据库（数据不用迁移）
+- 变量：`SUB_STORE_APP_NAME`；`SUB_STORE_PUBLIC_DOWNLOAD_HOSTS` 留空（不要填 Worker 域名，否则非下载路径会 404）
+- 密钥：`SUB_STORE_ADMIN_TOKEN`、`SUB_STORE_PUBLIC_DOWNLOAD_TOKEN`
+- Compatibility flags：`nodejs_compat`
+
+推送到 `Pages` 分支即自动部署。详细说明见 [Pages 部署文档](https://github.com/wuyangdaily/sub-store/blob/Pages/docs/pages-deployment.md)。
+
+### 同步上游
+
+`Workers` 分支就是上游 `main` 的完整历史，只多了一条自述文件提交，直接用 GitHub 的 Sync fork（一键同步）就能跟上游同步。`Pages` 分支是单条提交、和上游没有共同历史，同步上游要从 `Workers` 手动移植 Pages 构建脚本和前端改动。
+
+
 ## 最快部署：三步完成
 
 ### 1. 准备两个不同的随机 Token
