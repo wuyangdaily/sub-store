@@ -23,7 +23,7 @@
             <svg-icon
               name="view"
               class="action-icon"
-              color="var(--comment-text-color)"
+              color="currentColor"
             />
           </button>
           <button
@@ -35,7 +35,7 @@
             <svg-icon
               name="copy"
               class="action-icon"
-              color="var(--comment-text-color)"
+              color="currentColor"
             />
           </button>
         </div>
@@ -54,7 +54,7 @@
   import { useHostAPI } from '@/hooks/useHostAPI';
   import { storeToRefs } from "pinia";
   import { useSettingsStore } from '@/store/settings';
-  import { getDownloadLink } from '@/utils/downloadLink';
+  import { getDownloadLinkInfo, type DownloadLinkInfo } from '@/utils/downloadLink';
   import { DOWNLOAD_TARGET_OPTIONS } from '@/constants/subscriptionTargets';
   import { useI18n } from 'vue-i18n';
 
@@ -129,10 +129,10 @@
       sourceName: name,
     });
   }
-  const getRealUrl = async (path: PlatformPath) => {
-    if (url) return getUrl(path);
+  const getRealLink = async (path: PlatformPath): Promise<DownloadLinkInfo> => {
+    if (url) return { url: getUrl(path) };
     // 失败时抛出异常，不回退到不带下载 token 的链接
-    return getDownloadLink(type, name, path || undefined);
+    return getDownloadLinkInfo(type, name, path || undefined);
   };
   const notifyLinkFailed = (e: unknown) => {
     // HTTP 错误已由请求拦截器提示，这里只补充后端未返回链接的情况
@@ -144,7 +144,7 @@
     const pendingWindow = window.open('about:blank', '_blank');
     let realUrl: string;
     try {
-      realUrl = await getRealUrl(path);
+      realUrl = (await getRealLink(path)).url;
     } catch (e) {
       pendingWindow?.close();
       notifyLinkFailed(e);
@@ -166,17 +166,18 @@
     window.open(nextUrl, '_blank');
   };
   const targetCopy = async (path: PlatformPath) => {
-    let url: string;
+    let copiedUrl: string;
     try {
-      url = await getRealUrl(path);
+      const link = await getRealLink(path);
+      copiedUrl = link.importUrl || link.url;
     } catch (e) {
       notifyLinkFailed(e);
       return;
     }
     if (isSupported) {
-      await copy(url);
+      await copy(copiedUrl);
     } else {
-      await copyFallback(url);
+      await copyFallback(copiedUrl);
     }
     showNotify({ title: notify });
   };
@@ -202,7 +203,10 @@
     display: flex;
     justify-content: center;
     align-items: center;
+    gap: 4px;
     cursor: pointer;
+    color: var(--tone-ink-muted);
+    font-size: var(--tone-text-sm);
   }
   .preview-list {
     flex: 1;
@@ -220,26 +224,28 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      padding: 6px 4px;
 
       &:not(:last-child) {
-        border-bottom: 1px solid var(--divider-color);
+        border-bottom: 1px solid var(--tone-border);
       }
 
       .infos {
         flex: 1;
-        padding: 3px 0;
+        padding: 2px 0;
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: 8px;
 
         div {
-          width: 32px;
+          width: 30px;
           aspect-ratio: 1;
         }
 
         p {
-          font-size: 14px;
-          color: var(--second-text-color);
+          font-size: var(--tone-text-caption);
+          font-weight: 500;
+          color: var(--tone-ink);
         }
       }
 
@@ -250,14 +256,31 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
-        font-size: 20px;
+        gap: 10px;
+        font-size: 18px;
 
         > button {
           background-color: transparent;
           border: none;
-          padding: 0;
+          border-radius: var(--tone-radius-sm);
+          padding: 4px;
+          color: var(--tone-ink-muted);
           cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          transition: background-color var(--tone-dur-control) var(--tone-ease-out),
+            color var(--tone-dur-control) var(--tone-ease-out);
+
+          &:hover {
+            background: var(--tone-bg-subtle);
+            color: var(--tone-ink);
+          }
+
+          &:focus-visible {
+            outline: none;
+            box-shadow: var(--tone-shadow-focus);
+          }
         }
       }
     }

@@ -279,7 +279,7 @@ describe("Worker and D1 integration", () => {
         }],
         collections: [{
           id: "test-collection",
-          name: "Test Collection",
+          name: "测试集合",
           sourceIds: ["test-local"],
           templateId: "test-template",
           enabled: true,
@@ -300,6 +300,24 @@ describe("Worker and D1 integration", () => {
     expect(download.status).toBe(200);
     expect(download.headers.get("content-type")).toContain("text/yaml");
     expect(await download.text()).toContain("Test Node");
+
+    const shadowrocketLinkResponse = await workerRequest(
+      "/api/link/collection/test-collection?target=shadowrocket",
+    );
+    const shadowrocketData = await jsonObject(shadowrocketLinkResponse);
+    const expectedDownloadUrl = `https://downloads.example.com/download/collection/test-collection/shadowrocket?token=${DOWNLOAD_TOKEN}`;
+    expect(getPath(shadowrocketData, "data", "url")).toBe(expectedDownloadUrl);
+    expect(getPath(shadowrocketData, "data", "subscriptionUrl")).toBe(expectedDownloadUrl);
+    const shadowrocketImportUrl = String(getPath(shadowrocketData, "data", "importUrl"));
+    const [encodedUrl, encodedRemark] = shadowrocketImportUrl.split("#");
+    expect(atob(encodedUrl.slice("sub://".length))).toBe(expectedDownloadUrl);
+    expect(decodeURIComponent(encodedRemark)).toBe("测试集合");
+
+    const mihomoLinkResponse = await workerRequest(
+      "/api/link/collection/test-collection?target=mihomo",
+    );
+    const mihomoData = await jsonObject(mihomoLinkResponse);
+    expect(getPath(mihomoData, "data", "importUrl")).toBeUndefined();
   });
 
   it("rejects oversized API bodies", async () => {
