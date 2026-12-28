@@ -1,0 +1,13 @@
+diff --git a/dist/packages/_es/Notify.js b/dist/packages/_es/Notify.js
+index ab30e706b3a67fcd9142d325635ef3799f434892..4e6bddf29dab837bcc6054456208d1936e9b4d77 100644
+--- a/dist/packages/_es/Notify.js
++++ b/dist/packages/_es/Notify.js
+@@ -113,7 +113,7 @@ const defaultOptions = {
+   duration: 3e3,
+   className: "",
+   teleport: "",
+-  unmount: new Function()
++  unmount: () => {}
+ };
+ let idsMap = [];
+ let optsMap = [];

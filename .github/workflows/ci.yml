@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Docs and deploy config
+        run: |
+          pnpm run check:docs
+          pnpm run check:deploy-config
+
+      # Backend typecheck (src + tests). The script registry is
+      # generated first; cloudflare/src/generated is not committed.
+      # (oxlint/oxfmt via `pnpm --dir cloudflare run lint`/`fmt:check`
+      # currently report pre-existing errors, so neither is gated yet.)
+      - name: Backend typecheck
+        run: |
+          pnpm run scripts:generate
+          pnpm --dir cloudflare run types:check
+          pnpm --dir cloudflare run typecheck
+
+      - name: Backend tests
+        run: pnpm run check:tests
+
+      - name: Frontend locales and tests
+        run: |
+          pnpm --dir frontend run check:locales
+          pnpm run test:frontend
+
+      # Full Pages build, split around the script-budget check: these
+      # three steps together are exactly `pnpm run build:pages`
+      # (`pnpm run build` + bundle-pages-worker), so keep them in sync
+      # if build:pages changes. The split is needed because
+      # check:scripts runs a wrangler dry-run deploy, which rejects
+      # frontend/dist/_worker.js as an uploadable asset, so the budget
+      # check must run after the frontend build creates dist/ but
+      # before _worker.js is bundled into it. The frontend build runs
+      # `vue-tsc --noEmit`, so there is no separate frontend typecheck
+      # step. No deploy step; Cloudflare Pages deploys from its own
+      # Git integration.
+      - name: Build (frontend)
+        run: pnpm run build
+
+      - name: Worker script budget
+        run: pnpm run check:scripts
+
+      - name: Bundle Pages worker
+        run: node scripts/bundle-pages-worker.mjs

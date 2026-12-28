@@ -1,0 +1,91 @@
+import { library } from '@fortawesome/fontawesome-svg-core';
+
+import {
+  faAnglesRight,
+  faArrowRotateRight,
+  faArrowsRotate,
+  faArrowUpRightFromSquare,
+  faArrowLeft,
+  faBan,
+  faCheck,
+  faCircleQuestion,
+  faCircleXmark,
+  faXmark,
+  faClone,
+  faCloudArrowDown,
+  faCloudArrowUp,
+  faDesktop,
+  faEye,
+  faEyeSlash,
+  faFloppyDisk,
+  faGrip,
+  faLanguage,
+  faList,
+  faListCheck,
+  faTableColumns,
+  faToggleOn,
+  faToggleOff,
+  faLocationArrow,
+  faPaste,
+  faPenNib,
+  faPenToSquare,
+  faPlus,
+  faReply,
+  faTrashCan,
+  faFileImport,
+  faFileExport,
+  faShareNodes,
+  faLink,
+  faMaximize,
+  faMinimize,
+  faMobileScreenButton,
+  faBars,
+  faMagnifyingGlass,
+  faTags,
+  faSliders,
+  faCodeMerge,
+} from '@fortawesome/free-solid-svg-icons';
+
+library.add(faFileImport);
+library.add(faFileExport);
+library.add(faToggleOn);
+library.add(faToggleOff);
+library.add(faLanguage);
+library.add(faList);
+library.add(faListCheck);
+library.add(faTableColumns);
+library.add(faCheck);
+library.add(faPlus);
+library.add(faReply);
+library.add(faArrowUpRightFromSquare);
+library.add(faTrashCan);
+library.add(faPenNib);
+library.add(faClone);
+library.add(faEye);
+library.add(faEyeSlash);
+library.add(faGrip);
+library.add(faCircleQuestion);
+library.add(faFloppyDisk);
+library.add(faCircleXmark);
+library.add(faXmark);
+library.add(faLocationArrow);
+library.add(faDesktop);
+library.add(faArrowRotateRight);
+library.add(faArrowsRotate);
+library.add(faArrowLeft);
+library.add(faAnglesRight);
+library.add(faCloudArrowDown);
+library.add(faCloudArrowUp);
+library.add(faBan);
+library.add(faPenToSquare);
+library.add(faPaste);
+library.add(faShareNodes);
+library.add(faLink);
+library.add(faBars);
+library.add(faMaximize);
+library.add(faMinimize);
+library.add(faMobileScreenButton);
+library.add(faMagnifyingGlass);
+library.add(faTags);
+library.add(faSliders);
+library.add(faCodeMerge);

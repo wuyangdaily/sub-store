@@ -1,0 +1,28 @@
+# Static-asset rules for Pages / Workers Static Assets. The Worker
+# (cloudflare/src/lib/http.ts) sets the same headers when it serves the
+# response; hashed build assets are immutable, the shell and service
+# worker must revalidate so deploys are picked up immediately. The CSP
+# below covers static assets served without the Worker; keep it in sync
+# with applySecurityHeaders in cloudflare/src/lib/http.ts.
+/*
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; manifest-src 'self'
+/chunks/*
+  Cache-Control: public, max-age=31536000, immutable
+/css/*
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/images/*
+  Cache-Control: public, max-age=31536000, immutable
+/index-*.js
+  Cache-Control: public, max-age=31536000, immutable
+/workbox-*.js
+  Cache-Control: public, max-age=31536000, immutable
+/index.html
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache
+/registerSW.js
+  Cache-Control: no-cache
+/manifest.webmanifest
+  Cache-Control: no-cache
