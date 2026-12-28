@@ -30,7 +30,7 @@
     "@replit/codemirror-indentation-markers": "^6.5.0",
     "@vuepic/vue-datepicker": "10.0.0",
     "@vueuse/core": "^8.9.4",
-    "@vueuse/integrations": "^8.9.4",
+    "@vueuse/integrations": "^15.1.0",
     "axios": "^1.23.0",
     "crelt": "^1.0.6",
     "dayjs": "^1.11.3",
