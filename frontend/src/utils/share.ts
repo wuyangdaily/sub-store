@@ -1,0 +1,591 @@
+import { formatDisplayDateTime } from '@/utils/dateTime';
+import { semverGte } from '@/utils/semver';
+
+export const isShareType = (value: unknown): value is 'sub' | 'col' | 'file' => {
+  return value === 'sub' || value === 'col' || value === 'file';
+};
+
+export const SHARE_EDITOR_CREATE_ID = 'UNTITLED';
+export const SHARE_EXPIRATION_DATETIME_BACKEND_VERSION = '2.22.6';
+// The Cloudflare backend reports the frontend version and supports
+// lifetime shares since B7, so the gate matches its env.version.
+export const SHARE_EXPIRATION_LIFETIME_BACKEND_VERSION = '2.35.0';
+
+export type ShareExpirationMode = 'duration' | 'datetime' | 'count';
+export type ShareExpirationUnit = 'day' | 'month' | 'season' | 'year' | 'lifetime';
+// 长期有效不对应具体时长, 只有这些单位能换算成 expiresIn
+export type ShareTimedExpirationUnit = Exclude<ShareExpirationUnit, 'lifetime'>;
+export const SHARE_LIFETIME_EXPIRATION_UNIT = 'lifetime';
+
+const DEFAULT_SHARE_EXPIRATION_MODE: ShareExpirationMode = 'duration';
+const DEFAULT_SHARE_EXPIRATION_UNIT: ShareExpirationUnit = 'day';
+const SHARE_DURATION_MS_UNIT_MAP: Record<ShareTimedExpirationUnit, number> = {
+  day: 24 * 60 * 60 * 1000,
+  month: 30 * 24 * 60 * 60 * 1000,
+  season: 90 * 24 * 60 * 60 * 1000,
+  year: 365 * 24 * 60 * 60 * 1000,
+};
+const SHARE_DURATION_MS_DAY = 24 * 60 * 60 * 1000;
+
+const formatDurationValue = (value: number) => {
+  return Number(value.toFixed(2));
+};
+
+const parseMillisecondsDuration = (
+  durationMs: number,
+): { value: number; unit: ShareTimedExpirationUnit } | null => {
+  if (!Number.isFinite(durationMs) || durationMs <= 0) {
+    return null;
+  }
+
+  const exactUnits: ShareTimedExpirationUnit[] = ['year', 'season', 'month', 'day'];
+  for (const unit of exactUnits) {
+    const unitMs = SHARE_DURATION_MS_UNIT_MAP[unit];
+    if (Number.isInteger(durationMs / unitMs)) {
+      return {
+        value: formatDurationValue(durationMs / unitMs),
+        unit,
+      };
+    }
+  }
+
+  return null;
+};
+
+export interface ShareExpirationFormState {
+  mode: ShareExpirationMode;
+  expiresValue: string;
+  expiresUnit: ShareExpirationUnit;
+  exactDatetime: number | null;
+}
+
+interface ShareIconSourceLike {
+  icon?: string | null;
+  isIconColor?: boolean | null;
+  iconFit?: ImageFit | null;
+}
+
+export interface ShareDisplayIconState {
+  icon: string;
+  isIconColor: boolean;
+  iconFit?: ImageFit | null;
+}
+
+export const isShareExpirationMode = (value: unknown): value is ShareExpirationMode => {
+  return value === 'duration' || value === 'datetime' || value === 'count';
+};
+
+export const isShareExpirationUnit = (value: unknown): value is ShareExpirationUnit => {
+  return value === 'day'
+    || value === 'month'
+    || value === 'season'
+    || value === 'year'
+    || value === SHARE_LIFETIME_EXPIRATION_UNIT;
+};
+
+export const isShareLifetimeExpiration = (share?: {
+  mode?: ShareExpirationMode | null;
+  expiresUnit?: string | null;
+} | null) => {
+  return share?.mode === 'duration' && share?.expiresUnit === SHARE_LIFETIME_EXPIRATION_UNIT;
+};
+
+const getValidTimestamp = (value?: number | string | null) => {
+  const timestamp = value == null ? Number.NaN : Number(value);
+  return Number.isFinite(timestamp) ? timestamp : null;
+};
+
+export const formatShareTimestamp = (
+  value?: number | string | null,
+  locale?: string | null,
+) => {
+  const timestamp = getValidTimestamp(value);
+  return timestamp == null ? '' : formatDisplayDateTime(timestamp, locale);
+};
+
+export const isValidShareExactDatetime = (value?: number | string | null) => {
+  return getValidTimestamp(value) != null;
+};
+
+export const supportsShareExpirationDatetime = (backendVersion?: string | null) => {
+  return semverGte(backendVersion, SHARE_EXPIRATION_DATETIME_BACKEND_VERSION);
+};
+
+export const supportsShareExpirationLifetime = (backendVersion?: string | null) => {
+  return semverGte(backendVersion, SHARE_EXPIRATION_LIFETIME_BACKEND_VERSION);
+};
+
+const createDefaultShareExpirationFormState = (): ShareExpirationFormState => {
+  return {
+    mode: DEFAULT_SHARE_EXPIRATION_MODE,
+    expiresValue: '',
+    expiresUnit: DEFAULT_SHARE_EXPIRATION_UNIT,
+    exactDatetime: null,
+  };
+};
+
+const normalizeIconUrl = (value?: string | null) => {
+  return typeof value === 'string' ? value.trim() : '';
+};
+
+export const resolveShareDisplayIconState = ({
+  share,
+  source,
+  fallbackIcon,
+}: {
+  share?: ShareIconSourceLike | null;
+  source?: ShareIconSourceLike | null;
+  fallbackIcon: string;
+}): ShareDisplayIconState => {
+  const shareIcon = normalizeIconUrl(share?.icon);
+  if (shareIcon) {
+    return {
+      icon: shareIcon,
+      isIconColor: share?.isIconColor !== false,
+      iconFit: share?.iconFit,
+    };
+  }
+
+  const sourceIcon = normalizeIconUrl(source?.icon);
+  if (sourceIcon) {
+    return {
+      icon: sourceIcon,
+      isIconColor: source?.isIconColor !== false,
+      iconFit: share?.iconFit ?? source?.iconFit,
+    };
+  }
+
+  return {
+    icon: fallbackIcon,
+    isIconColor: true,
+    iconFit: share?.iconFit,
+  };
+};
+
+const parseShareDuration = (input: string): { value: number; unit: ShareTimedExpirationUnit } | null => {
+  if (!input) {
+    return null;
+  }
+
+  const match = input.match(/^([\d.]+)(ms|s|m|h|d|w|y)$/i);
+  if (!match) {
+    return null;
+  }
+
+  const value = Number.parseFloat(match[1]);
+  if (!Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+
+  const suffix = match[2].toLowerCase();
+  if (suffix === 'm') {
+    return null;
+  }
+  if (suffix === 'h') {
+    return null;
+  }
+  if (suffix === 'd') {
+    if (value < SHARE_DURATION_MS_UNIT_MAP.month / SHARE_DURATION_MS_DAY) {
+      return { value: formatDurationValue(value), unit: 'day' };
+    }
+    if (value < SHARE_DURATION_MS_UNIT_MAP.season / SHARE_DURATION_MS_DAY) {
+      return {
+        value: formatDurationValue(value / (SHARE_DURATION_MS_UNIT_MAP.month / SHARE_DURATION_MS_DAY)),
+        unit: 'month',
+      };
+    }
+    if (value < SHARE_DURATION_MS_UNIT_MAP.year / SHARE_DURATION_MS_DAY) {
+      return {
+        value: formatDurationValue(value / (SHARE_DURATION_MS_UNIT_MAP.season / SHARE_DURATION_MS_DAY)),
+        unit: 'season',
+      };
+    }
+    return {
+      value: formatDurationValue(value / (SHARE_DURATION_MS_UNIT_MAP.year / SHARE_DURATION_MS_DAY)),
+      unit: 'year',
+    };
+  }
+  if (suffix === 'w') {
+    return { value: formatDurationValue(value * 7), unit: 'day' };
+  }
+  if (suffix === 'y') {
+    return { value: formatDurationValue(value), unit: 'year' };
+  }
+
+  const durationMs = suffix === 's'
+    ? value * 1000
+    : value;
+
+  return parseMillisecondsDuration(durationMs);
+};
+
+const getDurationState = (expiresIn: string): ShareExpirationFormState => {
+  const parsedDuration = parseShareDuration(expiresIn);
+  if (parsedDuration) {
+    return {
+      mode: 'duration',
+      expiresValue: String(parsedDuration.value),
+      expiresUnit: parsedDuration.unit,
+      exactDatetime: null,
+    };
+  }
+
+  return createDefaultShareExpirationFormState();
+};
+
+const getDurationStateFromStoredInput = (
+  expiresValue?: number | string | null,
+  expiresUnit?: string | null,
+): ShareExpirationFormState | null => {
+  const value = expiresValue == null || expiresValue === ''
+    ? Number.NaN
+    : Number(expiresValue);
+  if (!Number.isFinite(value) || value <= 0 || !isShareExpirationUnit(expiresUnit)) {
+    return null;
+  }
+
+  return {
+    mode: 'duration',
+    expiresValue: String(formatDurationValue(value)),
+    expiresUnit,
+    exactDatetime: null,
+  };
+};
+
+const getDurationStateFromExactCutoff = (
+  exactCutoff: number,
+  now: number,
+): ShareExpirationFormState => {
+  if (!Number.isFinite(exactCutoff) || exactCutoff <= now) {
+    return createDefaultShareExpirationFormState();
+  }
+
+  return getDurationState(getExactExpirationDuration(exactCutoff, now));
+};
+
+const getExactDatetimeState = (exactCutoff: number): ShareExpirationFormState => {
+  return {
+    mode: 'datetime',
+    expiresValue: '',
+    expiresUnit: DEFAULT_SHARE_EXPIRATION_UNIT,
+    exactDatetime: getValidTimestamp(exactCutoff),
+  };
+};
+
+const getCountState = (count?: number | null): ShareExpirationFormState => {
+  const normalizedCount = count == null ? Number.NaN : Number(count);
+  return {
+    mode: 'count',
+    expiresValue: Number.isSafeInteger(normalizedCount) && normalizedCount > 0
+      ? String(normalizedCount)
+      : '',
+    expiresUnit: DEFAULT_SHARE_EXPIRATION_UNIT,
+    exactDatetime: null,
+  };
+};
+
+export const getShareExpirationFormState = ({
+  mode,
+  expiresAt,
+  expiresIn,
+  expiresValue,
+  expiresUnit,
+  exp,
+  count,
+}: {
+  mode?: ShareExpirationMode | null;
+  expiresAt?: number | null;
+  expiresIn?: string | null;
+  expiresValue?: number | string | null;
+  expiresUnit?: string | null;
+  exp?: number | null;
+  count?: number | null;
+}): ShareExpirationFormState => {
+  const nextExpiresAt = expiresAt == null ? Number.NaN : Number(expiresAt);
+  const nextExp = exp == null ? Number.NaN : Number(exp);
+  const nextMode = isShareExpirationMode(mode) ? mode : null;
+  const now = Date.now();
+
+  if (nextMode === 'datetime') {
+    if (Number.isFinite(nextExp)) {
+      return getExactDatetimeState(nextExp);
+    }
+
+    if (Number.isFinite(nextExpiresAt)) {
+      return getExactDatetimeState(nextExpiresAt);
+    }
+
+    return {
+      ...createDefaultShareExpirationFormState(),
+      mode: 'datetime',
+    };
+  }
+
+  if (nextMode === 'count') {
+    return getCountState(count);
+  }
+
+  if (isShareLifetimeExpiration({ mode: nextMode, expiresUnit })) {
+    return {
+      mode: 'duration',
+      expiresValue: '',
+      expiresUnit: SHARE_LIFETIME_EXPIRATION_UNIT,
+      exactDatetime: null,
+    };
+  }
+
+  const storedDurationState = getDurationStateFromStoredInput(expiresValue, expiresUnit);
+  if (storedDurationState) {
+    return storedDurationState;
+  }
+
+  if (expiresIn) {
+    return getDurationState(expiresIn);
+  }
+
+  // Legacy exact-datetime shares may only persist exp without a mode field.
+  // Preserve that absolute cutoff instead of backfilling a relative duration.
+  if (nextMode == null && Number.isFinite(nextExp)) {
+    return getExactDatetimeState(nextExp);
+  }
+
+  if (Number.isFinite(nextExpiresAt)) {
+    return getDurationStateFromExactCutoff(nextExpiresAt, now);
+  }
+
+  if (Number.isFinite(nextExp)) {
+    return getDurationStateFromExactCutoff(nextExp, now);
+  }
+
+  return createDefaultShareExpirationFormState();
+};
+
+const getExactExpirationDuration = (
+  expiresAt: number,
+  now: number = Date.now(),
+) => {
+  return `${Math.max(1, Math.ceil(expiresAt - now))}ms`;
+};
+
+export interface ShareEditorRouteIdentity {
+  mode: 'create' | 'edit';
+  type: 'sub' | 'col' | 'file' | null;
+  name: string;
+  token: string;
+}
+
+const getQueryParam = (value: unknown) => {
+  return Array.isArray(value) ? value[0] || '' : typeof value === 'string' ? value : '';
+};
+
+export const parseShareEditorRouteIdentity = ({
+  name,
+  queryType,
+  queryToken,
+}: {
+  name: string;
+  queryType?: unknown;
+  queryToken?: unknown;
+}): ShareEditorRouteIdentity => {
+  const resolvedType = getQueryParam(queryType);
+  const resolvedToken = getQueryParam(queryToken);
+  const resolvedName = !resolvedToken && name === SHARE_EDITOR_CREATE_ID
+    ? ''
+    : name;
+  const type = isShareType(resolvedType) ? resolvedType : null;
+
+  if (!resolvedToken) {
+    return {
+      mode: 'create',
+      type,
+      name: resolvedName,
+      token: '',
+    };
+  }
+
+  return {
+    mode: 'edit',
+    type,
+    name: resolvedName,
+    token: resolvedToken,
+  };
+};
+
+export const findShareByRouteIdentity = (
+  shares: Share[],
+  identity: ShareEditorRouteIdentity,
+) => {
+  if (identity.mode !== 'edit' || !identity.token || !identity.type || !identity.name) {
+    return null;
+  }
+
+  return shares.find((share) => {
+    return share.token === identity.token
+      && share.type === identity.type
+      && share.name === identity.name;
+  }) || null;
+};
+
+export const getShareEditorPath = ({
+  type,
+  name,
+  token,
+  mode,
+}: {
+  type?: 'sub' | 'col' | 'file';
+  name?: string;
+  token?: string | null;
+  mode?: 'create';
+}) => {
+  const pathName = name ? encodeURIComponent(name) : SHARE_EDITOR_CREATE_ID;
+  const query = new URLSearchParams();
+
+  if (type) {
+    query.set('type', type);
+  }
+  if (token) {
+    query.set('token', token);
+  }
+  if (mode) {
+    query.set('mode', mode);
+  }
+
+  const queryString = query.toString();
+  return queryString ? `/edit/shares/${pathName}?${queryString}` : `/edit/shares/${pathName}`;
+};
+
+export const getShareCreatePath = (
+  sourceType?: 'sub' | 'col' | 'file',
+  name?: string,
+) => {
+  // mode=create marks an explicit create intent: the edit page strips
+  // the share token from the address bar and stashes it in
+  // sessionStorage for refresh/back, and a create URL for the same
+  // source must not be mistaken for that stripped edit URL.
+  return getShareEditorPath({
+    type: sourceType,
+    name,
+    mode: 'create',
+  });
+};
+
+// Remove only the token query parameter from a share-editor URL,
+// keeping path, other parameters, and hash untouched.
+export const stripTokenFromShareEditorUrl = (fullPath: string) => {
+  const url = new URL(fullPath, 'http://share-editor.invalid');
+  if (!url.searchParams.has('token')) {
+    return fullPath;
+  }
+  url.searchParams.delete('token');
+  const queryString = url.searchParams.toString();
+  return `${url.pathname}${queryString ? `?${queryString}` : ''}${url.hash}`;
+};
+
+const SHARE_EDITOR_TOKEN_STASH_KEY = 'share-editor-edit-token';
+
+// The token is stripped from the address bar on the edit page; stash
+// it in sessionStorage (tab-scoped, never persisted across sessions)
+// so a refresh or back navigation to the stripped URL still resolves
+// to the same share instead of falling into create mode.
+export const stashShareEditorToken = (identity: ShareEditorRouteIdentity) => {
+  if (identity.mode !== 'edit' || !identity.type || !identity.name || !identity.token) {
+    return;
+  }
+  try {
+    sessionStorage.setItem(
+      SHARE_EDITOR_TOKEN_STASH_KEY,
+      JSON.stringify({
+        type: identity.type,
+        name: identity.name,
+        token: identity.token,
+      }),
+    );
+  } catch {
+    // Storage unavailable: in-page editing still works, only a
+    // refresh of the stripped URL loses the edit identity.
+  }
+};
+
+export const readStashedShareEditorToken = (
+  type: string | null,
+  name: string,
+): string => {
+  if (!type || !name) {
+    return '';
+  }
+  try {
+    const raw = sessionStorage.getItem(SHARE_EDITOR_TOKEN_STASH_KEY);
+    if (!raw) {
+      return '';
+    }
+    const parsed = JSON.parse(raw);
+    return parsed?.type === type
+      && parsed?.name === name
+      && typeof parsed?.token === 'string'
+      ? parsed.token
+      : '';
+  } catch {
+    return '';
+  }
+};
+
+export const getShareEditPath = (
+  shareType: 'sub' | 'col' | 'file',
+  name: string,
+  token: string,
+) => {
+  return getShareEditorPath({
+    type: shareType,
+    name,
+    token,
+  });
+};
+
+export const getSharePublicUrl = ({
+  host,
+  shareBaseUrl,
+  secretPath,
+  type,
+  name,
+  token,
+}: {
+  host: string;
+  shareBaseUrl?: string | null;
+  secretPath: string;
+  type: 'sub' | 'col' | 'file';
+  name: string;
+  token: string;
+}) => {
+  const normalizedShareBaseUrl = normalizeShareBaseUrl(shareBaseUrl);
+
+  if (!normalizedShareBaseUrl && secretPath && !secretPath.startsWith('/')) {
+    throw new Error('INVALID_SECRET_PATH');
+  }
+
+  // No secret path (Cloudflare backend): /share is served at the root.
+  const publicHost = normalizedShareBaseUrl
+    || (secretPath && secretPath !== '/' && host.endsWith(secretPath)
+      ? host.slice(0, -secretPath.length)
+      : host.replace(/\/+$/, ''));
+
+  return `${publicHost}/share/${type}/${encodeURIComponent(name)}?token=${encodeURIComponent(token)}`;
+};
+
+export const normalizeShareBaseUrl = (value?: string | null) => {
+  return typeof value === 'string' ? value.trim().replace(/\/+$/, '') : '';
+};
+
+export const isValidShareBaseUrl = (value?: string | null) => {
+  const normalizedValue = normalizeShareBaseUrl(value);
+
+  if (!normalizedValue) {
+    return true;
+  }
+
+  try {
+    const url = new URL(normalizedValue);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};

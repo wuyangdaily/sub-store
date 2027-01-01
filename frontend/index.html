@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="version" content="__SUB_STORE_FRONT_END_VERSION__">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" /> -->
+  <meta http-equiv="Expires" content="0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Sub-Store</title>
+  <meta name="description" content="A sub-converter" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="alternate icon" href="/favicon.ico" type="image/png" sizes="16x16" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+  <link rel="mask-icon" href="/favicon.svg" color="#FFFFFF" />
+  <meta id="theme__color" name="theme-color" content="#000" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <style>
+    html {
+      width: 100%;
+      height: 100vh;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    body {
+      background: #f2f2f2;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #000;
+      }
+    }
+
+    /* Instant shell: painted before any JS/CSS chunk arrives, replaced
+       when Vue mounts into #app. Mirrors the real layout (header, cards,
+       bottom tab bar) so first paint is not a blank white page. */
+    .app-shell { position: fixed; inset: 0; display: flex; flex-direction: column; background: #f2f2f2; }
+    .app-shell__bar { height: 56px; flex: none; background: #fff; border-bottom: 1px solid rgba(0,0,0,.06); display: flex; align-items: center; justify-content: center; }
+    .app-shell__title { width: 96px; height: 18px; border-radius: 6px; background: rgba(0,0,0,.20); }
+    .app-shell__body { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 16px 12px; box-sizing: border-box; }
+    .app-shell__card { height: 55px; border-radius: 12px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.10); margin-bottom: 12px; display: flex; align-items: center; gap: 12px; padding: 0 12px; box-sizing: border-box; }
+    .app-shell__icon { width: 36px; height: 36px; border-radius: 10px; flex: none; background: rgba(0,0,0,.16); }
+    .app-shell__lines { flex: 1; }
+    .app-shell__line { height: 14px; border-radius: 5px; background: rgba(0,0,0,.20); margin-bottom: 6px; }
+    .app-shell__line--short { width: 55%; height: 12px; margin-bottom: 0; background: rgba(0,0,0,.12); }
+    .app-shell__tabs { height: calc(56px + env(safe-area-inset-bottom)); flex: none; background: #fff; border-top: 1px solid rgba(0,0,0,.06); display: flex; align-items: flex-start; justify-content: space-around; padding-top: 10px; box-sizing: border-box; }
+    .app-shell__tab { width: 26px; height: 26px; border-radius: 8px; background: rgba(0,0,0,.16); }
+    /* No stored token: the token dialog is about to cover the page, so
+       keep only the bars and hide the skeleton cards behind it. The
+       class is set by the inline script below before first paint. */
+    .shell-no-token .app-shell__card { display: none; }
+    .app-shell__pulse { animation: app-shell-pulse 1.4s ease-in-out infinite; }
+    @keyframes app-shell-pulse { 0%,100% { opacity: 1; } 50% { opacity: .65; } }
+    @media (prefers-reduced-motion: reduce) { .app-shell__pulse { animation: none; } }
+    @media (prefers-color-scheme: dark) {
+      .app-shell { background: #000; }
+      .app-shell__bar, .app-shell__card, .app-shell__tabs { background: #1c1c1e; }
+      .app-shell__title, .app-shell__line { background: rgba(255,255,255,.28); }
+      .app-shell__icon, .app-shell__tab { background: rgba(255,255,255,.22); }
+      .app-shell__line--short { background: rgba(255,255,255,.18); }
+    }
+  </style>
+  <!-- Hide the shell cards when no admin token is stored (the token
+       dialog will cover the page). Mirrors utils/adminToken.ts +
+       utils/hostApi.ts key selection; a #token=/?token= link counts as
+       logged in. CSP script-src carries this script's sha256 hash
+       (public/_headers + cloudflare/src/lib/http.ts) — editing the
+       script requires updating the hash, tests/shell-skeleton.spec.ts
+       enforces the sync. -->
+  <script>(function(){try{var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.replace(/^#/,''));var has=!!((q.get('token')||'').trim()||(h.get('token')||'').trim());if(!has){var key='substore_admin_token';try{var s=JSON.parse(localStorage.getItem('hostAPI')||'null');if(s&&s.current&&Array.isArray(s.apis)){var a=null;for(var i=0;i<s.apis.length;i++){if(s.apis[i]&&s.apis[i].name===s.current){a=s.apis[i];break}}if(a&&a.url){var u=String(a.url).trim().replace(/\/$/,'');var same=!u||u==='/';if(!same){try{var p=new URL(u,location.origin);same=p.origin===location.origin&&p.pathname.replace(/\/$/,'')===''}catch(e){}}if(!same)key+='@'+u}}}catch(e){}has=!!(localStorage.getItem(key)||'').trim()}if(!has)document.documentElement.classList.add('shell-no-token')}catch(e){}})();</script>
+</head>
+
+<body>
+  <div id="app"><div class="app-shell" aria-hidden="true"><div class="app-shell__bar"><div class="app-shell__title app-shell__pulse"></div></div><div class="app-shell__body"><div class="app-shell__card app-shell__pulse"><div class="app-shell__icon"></div><div class="app-shell__lines"><div class="app-shell__line"></div><div class="app-shell__line app-shell__line--short"></div></div></div><div class="app-shell__card app-shell__pulse"><div class="app-shell__icon"></div><div class="app-shell__lines"><div class="app-shell__line"></div><div class="app-shell__line app-shell__line--short"></div></div></div><div class="app-shell__card app-shell__pulse"><div class="app-shell__icon"></div><div class="app-shell__lines"><div class="app-shell__line"></div><div class="app-shell__line app-shell__line--short"></div></div></div><div class="app-shell__card app-shell__pulse"><div class="app-shell__icon"></div><div class="app-shell__lines"><div class="app-shell__line"></div><div class="app-shell__line app-shell__line--short"></div></div></div></div><div class="app-shell__tabs"><div class="app-shell__tab"></div><div class="app-shell__tab"></div><div class="app-shell__tab"></div><div class="app-shell__tab"></div><div class="app-shell__tab"></div></div></div></div>
+  <div style='z-index:9999;position: relative' id='ztop'></div>
+  <script type="module" async src="/src/main.ts"></script>
+  <noscript>
+    <strong>We're sorry but Sub-Store doesn't work
+        properly without JavaScript enabled. Please enable it to
+        continue.</strong>
+  </noscript>
+</body>
+
+</html>

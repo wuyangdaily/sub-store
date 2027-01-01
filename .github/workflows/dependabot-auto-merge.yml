@@ -1,0 +1,60 @@
+name: Dependabot auto-merge
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Merge Dependabot minor/patch PR after CI passes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pr_json=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$HEAD_BRANCH" --state open \
+            --json number,author,title,headRefOid \
+            --jq '[.[] | select(.author.login == "dependabot[bot]")] | first // empty')
+          if [ -z "$pr_json" ]; then
+            echo "No open Dependabot PR for $HEAD_BRANCH"
+            exit 0
+          fi
+          pr=$(echo "$pr_json" | jq -r '.number')
+          head_sha=$(echo "$pr_json" | jq -r '.headRefOid')
+          title=$(echo "$pr_json" | jq -r '.title')
+          # Pin the tested commit: only merge exactly what CI ran on.
+          if [ "$head_sha" != "$TESTED_SHA" ]; then
+            echo "PR #$pr head $head_sha != CI-tested $TESTED_SHA; skipping (new push needs its own CI run)"
+            exit 0
+          fi
+          # Grouped minor-and-patch PRs are always safe to auto-merge.
+          case "$title" in
+            *"minor-and-patch group"*)
+              ;;
+            *)
+              # Single-dependency PR: parse "from X to Y" and skip major bumps.
+              versions=$(echo "$title" | sed -nE 's/.* from ([0-9]+)\.[0-9]+\.[0-9]+[^ ]* to ([0-9]+)\.[0-9]+\.[0-9]+.*/\1 \2/p')
+              if [ -z "$versions" ]; then
+                echo "Cannot parse versions from title: $title; leaving for manual merge"
+                exit 0
+              fi
+              from_major=$(echo "$versions" | cut -d' ' -f1)
+              to_major=$(echo "$versions" | cut -d' ' -f2)
+              if [ "$from_major" != "$to_major" ]; then
+                echo "Major bump $from_major -> $to_major in PR #$pr; leaving for manual merge"
+                exit 0
+              fi
+              ;;
+          esac
+          gh pr merge "$pr" --repo "$GITHUB_REPOSITORY" --squash --delete-branch --match-head-commit "$TESTED_SHA"
